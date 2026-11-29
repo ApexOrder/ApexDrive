@@ -1,0 +1,56 @@
+<Window x:Class="ApexDrive.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="ApexDrive v0.1" Height="760" Width="1220" MinHeight="640" MinWidth="960" WindowStartupLocation="CenterScreen" Background="{StaticResource BackgroundBrush}">
+ <Grid Margin="22">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <DockPanel Grid.Row="0" LastChildFill="False" Margin="2,0,2,20">
+    <StackPanel Orientation="Horizontal" DockPanel.Dock="Left"><TextBlock FontSize="29" FontWeight="Bold" Text="APEX"/><TextBlock FontSize="29" FontWeight="Bold" Foreground="#348BFF" Text="DRIVE"/><TextBlock FontSize="15" Foreground="#91A6C0" Text="   v0.1  •  SIMULATOR" VerticalAlignment="Bottom" Margin="0,0,0,5"/></StackPanel>
+    <TextBlock DockPanel.Dock="Right" x:Name="HeaderStatus" FontSize="18" Foreground="#A8BED7" VerticalAlignment="Center"/>
+  </DockPanel>
+  <Grid Grid.Row="1">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="1*"/></Grid.ColumnDefinitions>
+   <Border Grid.Column="0" Background="{StaticResource PanelBrush}" CornerRadius="16" Padding="22" Margin="0,0,14,0">
+    <Grid>
+     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <DockPanel Grid.Row="0"><TextBlock x:Name="ModeText" FontSize="26" FontWeight="SemiBold"/><TextBlock x:Name="ModeDescription" DockPanel.Dock="Right" Foreground="#96AFC9" FontSize="15" HorizontalAlignment="Right"/></DockPanel>
+     <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,20,0,20">
+      <Border Background="#162B43" CornerRadius="12" Padding="22,15" Margin="0,0,12,0"><StackPanel><TextBlock Text="SPEED" Foreground="#A3B6CF"/><StackPanel Orientation="Horizontal"><TextBlock x:Name="SpeedText" FontSize="42" FontWeight="Bold"/><TextBlock Text=" mph" VerticalAlignment="Bottom" Margin="4,0,0,8"/></StackPanel></StackPanel></Border>
+      <Border Background="#162B43" CornerRadius="12" Padding="22,15" Margin="0,0,12,0"><StackPanel><TextBlock Text="ENGINE" Foreground="#A3B6CF"/><TextBlock x:Name="RpmText" FontSize="42" FontWeight="Bold"/></StackPanel></Border>
+      <Border Background="#162B43" CornerRadius="12" Padding="22,15"><StackPanel><TextBlock Text="AUX BATTERY" Foreground="#A3B6CF"/><TextBlock x:Name="BatteryText" FontSize="42" FontWeight="Bold"/></StackPanel></Border>
+     </StackPanel>
+     <UniformGrid Grid.Row="2" Columns="3" Rows="2">
+      <Button Content="NAVIGATION" Click="Navigation_Click"/>
+      <Button Content="MUSIC" Click="Music_Click"/>
+      <Button Content="PHONE" Click="Phone_Click"/>
+      <Button x:Name="GamingButton" Content="GAMING" Click="Gaming_Click"/>
+      <Button Content="VEHICLE" Click="Vehicle_Click"/>
+      <Button x:Name="DesktopButton" Content="DESKTOP" Click="Desktop_Click"/>
+     </UniformGrid>
+     <Border Grid.Row="3" Background="#111D2A" CornerRadius="8" Padding="14" Margin="4,18,4,0"><TextBlock x:Name="InformationText" Text="ApexDrive ready. Hardware integrations are simulated." Foreground="#ADC7E2" FontSize="16" TextWrapping="Wrap"/></Border>
+    </Grid>
+   </Border>
+   <Border Grid.Column="1" Background="{StaticResource PanelBrush}" CornerRadius="16" Padding="20">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+     <StackPanel>
+      <TextBlock Text="VEHICLE SIMULATOR" FontSize="21" FontWeight="Bold" Margin="0,0,0,18"/>
+      <CheckBox x:Name="IgnitionCheck" Content="Ignition on" IsChecked="True" Checked="SimulatorChanged" Unchecked="SimulatorChanged" Margin="0,8" Foreground="White" FontSize="17"/>
+      <CheckBox x:Name="EngineCheck" Content="Engine running" IsChecked="True" Checked="SimulatorChanged" Unchecked="SimulatorChanged" Margin="0,8" Foreground="White" FontSize="17"/>
+      <CheckBox x:Name="ReverseCheck" Content="Reverse gear" Checked="SimulatorChanged" Unchecked="SimulatorChanged" Margin="0,8" Foreground="White" FontSize="17"/>
+      <CheckBox x:Name="BrakeCheck" Content="Parking brake engaged" IsChecked="True" Checked="SimulatorChanged" Unchecked="SimulatorChanged" Margin="0,8" Foreground="White" FontSize="17"/>
+      <CheckBox x:Name="ValidCheck" Content="Vehicle data connected" IsChecked="True" Checked="SimulatorChanged" Unchecked="SimulatorChanged" Margin="0,8" Foreground="White" FontSize="17"/>
+      <TextBlock x:Name="SpeedSliderLabel" Text="Speed: 0 mph" Margin="0,18,0,5" FontSize="17"/>
+      <Slider x:Name="SpeedSlider" Minimum="0" Maximum="160" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="SimulatorChanged"/>
+      <TextBlock x:Name="RpmSliderLabel" Text="RPM: 850" Margin="0,18,0,5" FontSize="17"/>
+      <Slider x:Name="RpmSlider" Minimum="0" Maximum="7000" Value="850" TickFrequency="50" IsSnapToTickEnabled="True" ValueChanged="SimulatorChanged"/>
+      <TextBlock x:Name="BatterySliderLabel" Text="Aux battery: 85%" Margin="0,18,0,5" FontSize="17"/>
+      <Slider x:Name="BatterySlider" Minimum="0" Maximum="100" Value="85" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="SimulatorChanged"/>
+      <Button Content="RESET SIMULATOR" Margin="0,20,0,0" Click="Reset_Click"/>
+      <TextBlock Text="Development only. No connection to the BMW, audio hardware or camera." TextWrapping="Wrap" Foreground="#91A6C0" FontSize="13" Margin="4,18,4,0"/>
+     </StackPanel>
+    </ScrollViewer>
+   </Border>
+  </Grid>
+  <DockPanel Grid.Row="2" Margin="4,15,4,0"><TextBlock Foreground="#88A8C7" Text="Desktop developer preview • Vehicle input simulated" DockPanel.Dock="Left"/><TextBlock Foreground="#88A8C7" Text="No driving safety certification" DockPanel.Dock="Right"/></DockPanel>
+  <Border x:Name="ReverseOverlay" Grid.Row="1" Background="#080C12" CornerRadius="16" Visibility="Collapsed">
+   <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"><TextBlock Text="REVERSE CAMERA" FontSize="38" FontWeight="Bold" HorizontalAlignment="Center"/><TextBlock Text="Camera preview unavailable — simulated reverse gear" Foreground="#96AFC9" FontSize="20" Margin="0,18,0,0"/></StackPanel>
+  </Border>
+ </Grid>
+</Window>
