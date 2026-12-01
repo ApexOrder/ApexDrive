@@ -1,4 +1,7 @@
 using System;
+using System.Diagnostics;
+using System.IO;
+using Microsoft.Win32;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -11,12 +14,20 @@ public partial class MainWindow : Window
     private readonly VehicleState _vehicle = new();
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(1) };
     private bool _ready;
+    private readonly MediaPlayer _music = new();
+    private string? _game;
+    private string GameConfig => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ApexDrive", "game.txt");
     private string _page = "Home";
 
     public MainWindow()
     {
         InitializeComponent();
         _ready = true;
+        _music.Volume = 0.5;
+        _music.MediaFailed += (_, e) => ModuleStatus.Text = e.ErrorException.Message;
+        _music.MediaEnded += (_, _) => { _music.Stop(); ModuleStatus.Text = "Track finished"; };
+        try { if (File.Exists(GameConfig)) _game = File.ReadAllText(GameConfig); } catch (IOException) { }
+        Closed += (_, _) => { _clock.Stop(); _music.Close(); };
         _clock.Tick += (_, _) => Render();
         _clock.Start();
         Render();
@@ -56,13 +67,17 @@ public partial class MainWindow : Window
         GamingButton.Opacity = _vehicle.IsParked ? 1 : .45;
         DesktopButton.Opacity = _vehicle.IsParked ? 1 : .45;
         ReverseOverlay.Visibility = _vehicle.Reverse ? Visibility.Visible : Visibility.Collapsed;
+        MusicPanel.Visibility = _page == "Music" ? Visibility.Visible : Visibility.Collapsed;
+        GamePanel.Visibility = _page == "Gaming" && _vehicle.IsParked ? Visibility.Visible : Visibility.Collapsed;
+        ModulePanel.Visibility = MusicPanel.Visibility == Visibility.Visible || GamePanel.Visibility == Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
+        Tiles.Visibility = ModulePanel.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
         InformationText.Text = _vehicle.IsLowBattery
             ? "LOW AUXILIARY BATTERY: below 15%. Shutdown is simulated; no host power action."
             : !_vehicle.DataValid
             ? "Vehicle signal unavailable: restricted mode enforced."
             : _page == "Home"
-            ? "Select a module. This v0.1 prototype demonstrates screen logic; modules are not yet connected."
-            : $"{_page} module selected. Functional integration is scheduled for a future version.";
+            ? "Select a module. Music and gaming are available in this developer preview."
+            : $"{_page} selected.";
     }
 
     private void OpenPage(string page)
@@ -78,6 +93,30 @@ public partial class MainWindow : Window
     private void Gaming_Click(object sender, RoutedEventArgs e) => OpenPage("Gaming");
     private void Vehicle_Click(object sender, RoutedEventArgs e) => OpenPage("Vehicle");
     private void Desktop_Click(object sender, RoutedEventArgs e) => OpenPage("Desktop");
+
+    private void Home_Click(object sender, RoutedEventArgs e) => OpenPage("Home");
+    private void ChooseMusic_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog { Filter = "Audio|*.mp3;*.wav;*.wma;*.m4a;*.aac|All files|*.*" };
+        if (dialog.ShowDialog() != true) return;
+        _music.Open(new Uri(dialog.FileName)); _music.Play(); ModuleStatus.Text = Path.GetFileName(dialog.FileName);
+    }
+    private void Play_Click(object sender, RoutedEventArgs e) => _music.Play();
+    private void Pause_Click(object sender, RoutedEventArgs e) => _music.Pause();
+    private void VolumeChanged(object sender, RoutedPropertyChangedEventArgs<double> e) { if (_ready) _music.Volume = e.NewValue; }
+    private void ChooseGame_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_vehicle.IsParked) return;
+        var dialog = new OpenFileDialog { Filter = "Windows executable|*.exe" };
+        if (dialog.ShowDialog() != true) return;
+        _game = dialog.FileName;
+        try { Directory.CreateDirectory(Path.GetDirectoryName(GameConfig)!); File.WriteAllText(GameConfig, _game); ModuleStatus.Text = Path.GetFileName(_game); } catch (Exception ex) { ModuleStatus.Text = ex.Message; }
+    }
+    private void LaunchGame_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_vehicle.IsParked || _game == null || !File.Exists(_game)) { ModuleStatus.Text = "Select a valid game while parked."; return; }
+        try { Process.Start(new ProcessStartInfo(_game) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(_game)! }); ModuleStatus.Text = "Game launched. Desktop testing only."; } catch (Exception ex) { ModuleStatus.Text = ex.Message; }
+    }
 
     private void Reset_Click(object sender, RoutedEventArgs e)
     {
