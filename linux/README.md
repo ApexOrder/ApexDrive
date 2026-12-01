@@ -1,0 +1,4 @@
+# ApexDrive OS Linux preview
+First Avalonia dashboard, separate from Windows WPF. Run on a Linux desktop with dotnet run --project linux/ApexDrive.Linux or extract CI tarball and run ./ApexDrive.Linux. Steam, Heroic and Lutris must already be installed; launch commands are preliminary. PC mode minimizes the window; return via taskbar. No physical vehicle connection, external telemetry, controller navigation, system image or safety enforcement yet. Simulator starts restricted. External launched games are not stopped by simulation. Do not use on road.
+
+Target: test standard Bazzite legacy NVIDIA KDE on MSI before creating derived image. Confirm exact upstream image tag and Pascal driver, HDMI, Bluetooth, Wi-Fi, controller and Vulkan. Preserve Windows recovery and test on spare drive. Then adapt Universal Blue image template, add dashboard and autostart. No image tag guessed or ISO published yet.
