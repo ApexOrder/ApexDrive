@@ -16,6 +16,8 @@ public partial class MainWindow : Window
     private bool _ready;
     private CancellationTokenSource? _link;
     private bool _linkMode;
+    private Window? _returnWindow;
+    private bool _pcMode;
     private readonly MediaPlayer _music = new();
     private string? _game;
     private string GameConfig => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ApexDrive", "game.txt");
@@ -29,7 +31,7 @@ public partial class MainWindow : Window
         _music.MediaFailed += (_, e) => ModuleStatus.Text = e.ErrorException.Message;
         _music.MediaEnded += (_, _) => { _music.Stop(); ModuleStatus.Text = "Track finished"; };
         try { if (File.Exists(GameConfig)) _game = File.ReadAllText(GameConfig); } catch (IOException) { }
-        Closed += (_, _) => { _link?.Cancel(); _clock.Stop(); _music.Close(); };
+        Closed += (_, _) => { _returnWindow?.Close(); _link?.Cancel(); _clock.Stop(); _music.Close(); };
         _clock.Tick += (_, _) => Render();
         _clock.Start();
         Render();
@@ -84,6 +86,7 @@ public partial class MainWindow : Window
     private void Render()
     {
         if (!_ready) return;
+        if (_pcMode && !_vehicle.IsParked) ReturnToCar();
         HeaderStatus.Text = $"{DateTime.Now:HH:mm}   •   {(_vehicle.DataValid ? "VEHICLE CONNECTED" : "SIGNAL LOST")}   •   {(_vehicle.Ignition ? "IGN ON" : "IGN OFF")}";
         ModeText.Text = _vehicle.IsParked ? "PARKED MODE" : "DRIVING MODE";
         ModeText.Foreground = new SolidColorBrush(_vehicle.IsParked ? Color.FromRgb(91, 215, 159) : Color.FromRgb(255, 177, 85));
@@ -124,7 +127,31 @@ public partial class MainWindow : Window
     private void Phone_Click(object sender, RoutedEventArgs e) => OpenPage("Phone");
     private void Gaming_Click(object sender, RoutedEventArgs e) => OpenPage("Gaming");
     private void Vehicle_Click(object sender, RoutedEventArgs e) => OpenPage("Vehicle");
-    private void Desktop_Click(object sender, RoutedEventArgs e) => OpenPage("Desktop");
+    private void Desktop_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_vehicle.IsParked || _pcMode) return;
+        _pcMode=true;
+        _page="Desktop";
+        var button=new Button { Content="RETURN TO APEXDRIVE", Padding=new Thickness(12), FontSize=16 };
+        button.Click += (_,_) => ReturnToCar();
+        _returnWindow=new Window { Title="ApexDrive return", Content=button, SizeToContent=SizeToContent.WidthAndHeight, WindowStyle=WindowStyle.None, ResizeMode=ResizeMode.NoResize, Topmost=true, ShowInTaskbar=false, WindowStartupLocation=WindowStartupLocation.Manual };
+        _returnWindow.Left=SystemParameters.WorkArea.Right-260;
+        _returnWindow.Top=SystemParameters.WorkArea.Top+12;
+        _returnWindow.Show();
+        Hide();
+    }
+
+    private void ReturnToCar()
+    {
+        _pcMode=false;
+        _returnWindow?.Close();
+        _returnWindow=null;
+        _page="Home";
+        Show();
+        WindowState=WindowState.Maximized;
+        Activate();
+        Render();
+    }
 
     private void Home_Click(object sender, RoutedEventArgs e) => OpenPage("Home");
     private void ChooseMusic_Click(object sender, RoutedEventArgs e)
