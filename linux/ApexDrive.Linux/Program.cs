@@ -22,7 +22,9 @@ public sealed class App : Application
 }
 public sealed class Dashboard : Window
 {
- readonly StackPanel page=new(){Spacing=12};
+ readonly StackPanel page=new(){Spacing=16};
+ static IBrush Tone(string hex)=>new SolidColorBrush(Color.Parse(hex));
+ static TextBlock Label(string text,double size,string color="#E2E5E9")=>new(){Text=text,FontSize=size,Foreground=Tone(color),TextWrapping=TextWrapping.Wrap};
  readonly TextBlock status=new(){FontSize=18,TextWrapping=TextWrapping.Wrap};
  readonly TextBlock message=new(){TextWrapping=TextWrapping.Wrap};
  readonly string config=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"ApexDrive","startup-mode");
@@ -33,12 +35,19 @@ public sealed class Dashboard : Window
  bool Allowed=>valid&&parked;
  public Dashboard()
  {
-  Title="ApexDrive OS — developer preview";Width=1100;Height=700;
+  Title="ApexDrive OS — developer preview";Width=1100;Height=700;MinWidth=640;MinHeight=420;Background=Tone("#090B0E");
   try{if(File.Exists(config)){var saved=File.ReadAllText(config).Trim();if(new[]{"Home","Car","Gaming","PC"}.Contains(saved))startup=saved;}}catch{}
   var root=new StackPanel{Margin=new Thickness(24),Spacing=16};
-  root.Children.Add(new TextBlock{Text="APEXDRIVE OS",FontSize=38,FontWeight=FontWeight.Bold,Foreground=Brushes.DodgerBlue});
-  root.Children.Add(new TextBlock{Text="SIMULATION ONLY — not for road use"});
-  root.Children.Add(status);root.Children.Add(page);root.Children.Add(message);
+  var header=new Grid{ColumnDefinitions=new ColumnDefinitions("*,Auto")};
+  var brand=new StackPanel{Spacing=5};
+  brand.Children.Add(Label("A P E X D R I V E",25));
+  brand.Children.Add(Label("A U T O M O T I V E   O S",10,"#89929E"));
+  header.Children.Add(brand);
+  status.FontSize=13;status.VerticalAlignment=VerticalAlignment.Center;Grid.SetColumn(status,1);header.Children.Add(status);
+  root.Children.Add(header);
+  root.Children.Add(new Border{Height=1,Background=Tone("#30353C")});
+  root.Children.Add(page);
+  message.Foreground=Tone("#A0A8B4");message.FontSize=13;root.Children.Add(message);
   var dev=new StackPanel{Spacing=4};
   var controls=new WrapPanel();
   controls.Children.Add(Make("Simulate parked",()=>{valid=true;parked=true;speed=0;rpm=850;if(pendingStartup){pendingStartup=false;if(startup=="Gaming"||startup=="PC")mode=startup;}Render();}));
@@ -46,7 +55,7 @@ public sealed class Dashboard : Window
   controls.Children.Add(Make("Signal lost",()=>{valid=false;parked=false;pendingStartup=false;Render();}));
   controls.Children.Add(Make("Low battery",()=>{battery=10;Render();}));
   dev.Children.Add(controls);
-  root.Children.Add(new Expander{Header="Developer simulator",Content=dev});
+  root.Children.Add(new Expander{Header="Developer simulator · not for road use",Content=dev});
   Content=new ScrollViewer{Content=root};
   if(startup=="Car"||startup=="Gaming"||startup=="PC")mode="Car";
   Render();
@@ -70,7 +79,23 @@ public sealed class Dashboard : Window
   Closed+=(_,_)=>timer.Stop();
   Opened+=(_,_)=>{clock.Restart();timer.Start();};
  }
- Button Make(string label,Action action){var b=new Button{Content=label,Margin=new Thickness(4),Padding=new Thickness(18),FontSize=18};b.Click+=(_,_)=>action();return b;}
+ Button Make(string label,Action action){var b=new Button{Content=label,Margin=new Thickness(3),Padding=new Thickness(18,12),FontSize=16,MinHeight=48,Background=Tone("#171B21"),Foreground=Tone("#E2E5E9"),BorderBrush=Tone("#353B44"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(6),HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Left};b.Click+=(_,_)=>action();return b;}
+ Button ModeTile(string title,string description,string number,Action action,bool enabled)
+ {
+  var b=Make(title,action);b.IsEnabled=enabled;b.MinHeight=190;b.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+  var stack=new StackPanel{Spacing=14};
+  stack.Children.Add(Label(number,12,"#8297B0"));
+  stack.Children.Add(new Border{Height=1,Background=Tone("#444B55")});
+  stack.Children.Add(Label(title,25));
+  stack.Children.Add(Label(description,13,"#A0A8B4"));
+  stack.Children.Add(Label(enabled?"ENTER  →":"PARKED ONLY",11,"#8297B0"));
+  b.Content=stack;return b;
+ }
+ Border Gauge(string value,string unit,string name)
+ {
+  var s=new StackPanel{Spacing=5};s.Children.Add(Label(name,12,"#89929E"));s.Children.Add(Label(value,36));s.Children.Add(Label(unit,13,"#A0A8B4"));
+  return new Border{Background=Tone("#13171C"),BorderBrush=Tone("#30353C"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(6),Padding=new Thickness(18),Margin=new Thickness(3),Child=s};
+ }
  void Go(string target){pendingStartup=false;mode=target;message.Text="";Render();}
  void Add(string label,Action action)=>page.Children.Add(Make(label,action));
  void Placeholder(string label)=>Add(label,()=>message.Text=label+" — planned, not implemented");
@@ -78,17 +103,23 @@ public sealed class Dashboard : Window
  {
   if(!Allowed&&(mode=="Gaming"||mode=="PC")){mode="Car";WindowState=WindowState.Normal;}
   status.Text=(!valid?"SIGNAL LOST — RESTRICTED":parked?"PARKED (SIMULATED)":"DRIVING (SIMULATED)")+(battery<=15?" | LOW BATTERY":"");
+  status.Foreground=Tone(!valid||battery<=15?"#E6B46A":"#A0A8B4");
   page.Children.Clear();
   if(mode=="Home"){
-   Add("CAR MODE",()=>Go("Car"));
-   var g=Make("GAMING MODE",()=>Go("Gaming"));g.IsEnabled=Allowed;page.Children.Add(g);
-   var p=Make("PC MODE",()=>Go("PC"));p.IsEnabled=Allowed;page.Children.Add(p);
+   page.Children.Add(Label("Select your mode",28));
+   page.Children.Add(Label("One system. Three experiences.",14,"#89929E"));
+   var tiles=new Grid{ColumnDefinitions=new ColumnDefinitions("*,*,*")};
+   var car=ModeTile("CAR","Infotainment & vehicle","01",()=>Go("Car"),true);
+   var game=ModeTile("GAMING","Games & entertainment","02",()=>Go("Gaming"),Allowed);
+   var pc=ModeTile("PC","Desktop & applications","03",()=>Go("PC"),Allowed);
+   Grid.SetColumn(game,1);Grid.SetColumn(pc,2);tiles.Children.Add(car);tiles.Children.Add(game);tiles.Children.Add(pc);page.Children.Add(tiles);
    return;
   }
   Add("← Mode selection",()=>Go("Home"));
-  page.Children.Add(new TextBlock{Text=mode.ToUpperInvariant()+" MODE",FontSize=28});
+  page.Children.Add(Label(mode.ToUpperInvariant()+" MODE",28));
   if(mode=="Car"){
-   page.Children.Add(new TextBlock{Text=valid?$"{speed} mph     {rpm} RPM     {battery}% battery":"Vehicle data unavailable",FontSize=28});
+   var metrics=new Grid{ColumnDefinitions=new ColumnDefinitions("*,*,*")};
+   var a=Gauge(valid?speed.ToString():"—","mph","SPEED");var b=Gauge(valid?rpm.ToString():"—","rpm","ENGINE");var d=Gauge(valid?battery.ToString():"—","%","AUX BATTERY");Grid.SetColumn(b,1);Grid.SetColumn(d,2);metrics.Children.Add(a);metrics.Children.Add(b);metrics.Children.Add(d);page.Children.Add(metrics);
    foreach(var item in new[]{"Navigation","Music & media","Phone & contacts","Vehicle gauges","Diagnostics","Parking assistance"})Placeholder(item);
   }else if(mode=="Gaming"){
    Add("Steam Big Picture",()=>Launch("steam","-bigpicture"));
@@ -99,7 +130,7 @@ public sealed class Dashboard : Window
    Add("Linux desktop",()=>{if(Allowed)WindowState=WindowState.Minimized;});
    foreach(var item in new[]{"Web browser","File manager","App store","Installed apps","Terminal"})Placeholder(item);
   }
-  var settings=new StackPanel{Spacing=6};
+  var settings=new StackPanel{Spacing=10};
   settings.Children.Add(new TextBlock{Text="Default startup mode"});
   var choices=new[]{"Home","Car","Gaming","PC"};
   var selector=new ComboBox{ItemsSource=choices,SelectedItem=startup};
