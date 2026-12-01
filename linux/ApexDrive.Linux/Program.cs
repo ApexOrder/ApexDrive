@@ -50,6 +50,30 @@ public sealed class Dashboard : Window
   Content=new ScrollViewer{Content=root};
   if(startup=="Car"||startup=="Gaming"||startup=="PC")mode="Car";
   Render();
+  var dashboard=Content;
+  var logo=new Avalonia.Controls.Shapes.Path
+  {
+   Data=Geometry.Parse("M 8,100 L 65,8 L 122,100 L 96,100 L 65,47 L 34,100 Z M 48,82 L 82,82 L 91,98 L 39,98 Z"),
+   Fill=Brushes.DodgerBlue,Width=130,Height=110,Stretch=Stretch.Uniform,
+   HorizontalAlignment=HorizontalAlignment.Center
+  };
+  var wordmark=new TextBlock{Text="APEXDRIVE",FontSize=48,FontWeight=FontWeight.Bold,Foreground=Brushes.White,HorizontalAlignment=HorizontalAlignment.Center};
+  var subtitle=new TextBlock{Text="A U T O M O T I V E   O S",FontSize=13,Foreground=Brushes.LightSteelBlue,HorizontalAlignment=HorizontalAlignment.Center};
+  var progress=new ProgressBar{Minimum=0,Maximum=100,Width=240,Height=4,HorizontalAlignment=HorizontalAlignment.Center};
+  var splash=new StackPanel{Spacing=18,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Opacity=0};
+  splash.Children.Add(logo);splash.Children.Add(wordmark);splash.Children.Add(subtitle);splash.Children.Add(progress);
+  var screen=new Border{Background=new SolidColorBrush(Color.Parse("#080F19")),Child=splash};
+  Content=screen;
+  var clock=Stopwatch.StartNew();
+  var timer=new Avalonia.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(16)};
+  timer.Tick+=(_,_)=>{
+   double t=clock.Elapsed.TotalSeconds;
+   splash.Opacity=Math.Clamp(Math.Min(t/0.55,(2.5-t)/0.35),0,1);
+   progress.Value=Math.Clamp((t-0.25)/1.9*100,0,100);
+   if(t>=2.5){timer.Stop();Content=dashboard;}
+  };
+  Closed+=(_,_)=>timer.Stop();
+  Opened+=(_,_)=>{clock.Restart();timer.Start();};
  }
  Button Make(string label,Action action){var b=new Button{Content=label,Margin=new Thickness(4),Padding=new Thickness(18),FontSize=18};b.Click+=(_,_)=>action();return b;}
  void Go(string target){pendingStartup=false;mode=target;message.Text="";Render();}
