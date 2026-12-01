@@ -14,6 +14,8 @@ public partial class MainWindow : Window
     private readonly VehicleState _vehicle = new();
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(1) };
     private bool _ready;
+    private CancellationTokenSource? _link;
+    private bool _linkMode;
     private readonly MediaPlayer _music = new();
     private string? _game;
     private string GameConfig => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ApexDrive", "game.txt");
@@ -27,7 +29,7 @@ public partial class MainWindow : Window
         _music.MediaFailed += (_, e) => ModuleStatus.Text = e.ErrorException.Message;
         _music.MediaEnded += (_, _) => { _music.Stop(); ModuleStatus.Text = "Track finished"; };
         try { if (File.Exists(GameConfig)) _game = File.ReadAllText(GameConfig); } catch (IOException) { }
-        Closed += (_, _) => { _clock.Stop(); _music.Close(); };
+        Closed += (_, _) => { _link?.Cancel(); _clock.Stop(); _music.Close(); };
         _clock.Tick += (_, _) => Render();
         _clock.Start();
         Render();
@@ -35,7 +37,7 @@ public partial class MainWindow : Window
 
     private void SimulatorChanged(object sender, RoutedEventArgs e)
     {
-        if (!_ready) return;
+        if (!_ready || _linkMode) return;
         _vehicle.Ignition = IgnitionCheck.IsChecked == true;
         _vehicle.EngineRunning = EngineCheck.IsChecked == true;
         _vehicle.Reverse = ReverseCheck.IsChecked == true;
@@ -47,6 +49,36 @@ public partial class MainWindow : Window
         if (!_vehicle.IsParked && (_page == "Gaming" || _page == "Desktop"))
             _page = "Home";
         Render();
+    }
+
+    private void LinkChanged(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        _link?.Cancel();
+        _linkMode = ExternalLink.IsChecked == true;
+        ManualControls.IsEnabled = !_linkMode;
+        if (!_linkMode) { LinkDetails.Text=""; SimulatorChanged(this,new RoutedEventArgs()); return; }
+        _vehicle.DataValid=false;
+        _page="Home";
+        Render();
+        var source=new CancellationTokenSource();
+        _link=source;
+        _=Task.Run(async ()=>{
+            try { await LinkClient.RunAsync(f => Dispatcher.BeginInvoke(new Action(()=>{
+                if (!_linkMode || source.IsCancellationRequested) return;
+                _vehicle.DataValid=f?.DataValid==true;
+                if(f!=null){
+                    _vehicle.Ignition=f.Ignition; _vehicle.EngineRunning=f.EngineRunning;
+                    _vehicle.Reverse=f.Reverse; _vehicle.ParkingBrake=f.ParkingBrake;
+                    _vehicle.SpeedMph=f.SpeedMph; _vehicle.Rpm=f.Rpm; _vehicle.BatteryPercent=f.BatteryPercent;
+                    _vehicle.CoolantC=f.CoolantC; _vehicle.BatteryVolts=f.BatteryVolts;
+                    LinkDetails.Text=$"Coolant {f.CoolantC:F1} °C | Boost {f.BoostPsi:F1} psi | {f.BatteryVolts:F1} V";
+                }
+                if(!_vehicle.DataValid) LinkDetails.Text="External link signal lost";
+                if(!_vehicle.IsParked && (_page=="Gaming" || _page=="Desktop")) _page="Home";
+                Render();
+            })),source.Token); } catch(OperationCanceledException){}
+        });
     }
 
     private void Render()
@@ -66,7 +98,7 @@ public partial class MainWindow : Window
         DesktopButton.IsEnabled = _vehicle.IsParked;
         GamingButton.Opacity = _vehicle.IsParked ? 1 : .45;
         DesktopButton.Opacity = _vehicle.IsParked ? 1 : .45;
-        ReverseOverlay.Visibility = _vehicle.Reverse ? Visibility.Visible : Visibility.Collapsed;
+        ReverseOverlay.Visibility = _vehicle.DataValid && _vehicle.Reverse ? Visibility.Visible : Visibility.Collapsed;
         MusicPanel.Visibility = _page == "Music" ? Visibility.Visible : Visibility.Collapsed;
         GamePanel.Visibility = _page == "Gaming" && _vehicle.IsParked ? Visibility.Visible : Visibility.Collapsed;
         ModulePanel.Visibility = MusicPanel.Visibility == Visibility.Visible || GamePanel.Visibility == Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
