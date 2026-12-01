@@ -51,18 +51,13 @@ public sealed class Dashboard : Window
   if(startup=="Car"||startup=="Gaming"||startup=="PC")mode="Car";
   Render();
   var dashboard=Content;
-  var logo=new Avalonia.Controls.Shapes.Path
-  {
-   Data=Geometry.Parse("M 8,100 L 65,8 L 122,100 L 96,100 L 65,47 L 34,100 Z M 48,82 L 82,82 L 91,98 L 39,98 Z"),
-   Fill=Brushes.DodgerBlue,Width=130,Height=110,Stretch=Stretch.Uniform,
-   HorizontalAlignment=HorizontalAlignment.Center
-  };
-  var wordmark=new TextBlock{Text="APEXDRIVE",FontSize=48,FontWeight=FontWeight.Bold,Foreground=Brushes.White,HorizontalAlignment=HorizontalAlignment.Center};
-  var subtitle=new TextBlock{Text="A U T O M O T I V E   O S",FontSize=13,Foreground=Brushes.LightSteelBlue,HorizontalAlignment=HorizontalAlignment.Center};
-  var progress=new ProgressBar{Minimum=0,Maximum=100,Width=240,Height=4,HorizontalAlignment=HorizontalAlignment.Center};
-  var splash=new StackPanel{Spacing=18,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Opacity=0};
-  splash.Children.Add(logo);splash.Children.Add(wordmark);splash.Children.Add(subtitle);splash.Children.Add(progress);
-  var screen=new Border{Background=new SolidColorBrush(Color.Parse("#080F19")),Child=splash};
+  var wordmark=new TextBlock{Text="A P E X D R I V E",FontSize=38,FontWeight=FontWeight.Medium,Foreground=new SolidColorBrush(Color.Parse("#E2E5E9")),HorizontalAlignment=HorizontalAlignment.Center};
+  var line=new Border{Width=240,Height=1,Background=new SolidColorBrush(Color.Parse("#A0A8B4")),HorizontalAlignment=HorizontalAlignment.Center};
+  var subtitle=new TextBlock{Text="A U T O M O T I V E   O S",FontSize=11,Foreground=new SolidColorBrush(Color.Parse("#89929E")),HorizontalAlignment=HorizontalAlignment.Center};
+  var progress=new ProgressBar{Minimum=0,Maximum=100,Width=180,Height=2,HorizontalAlignment=HorizontalAlignment.Center,Foreground=new SolidColorBrush(Color.Parse("#A0A8B4"))};
+  var splash=new StackPanel{Spacing=16,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Opacity=0};
+  splash.Children.Add(wordmark);splash.Children.Add(line);splash.Children.Add(subtitle);splash.Children.Add(progress);
+  var screen=new Border{Background=new SolidColorBrush(Color.Parse("#090B0E")),Child=splash};
   Content=screen;
   var clock=Stopwatch.StartNew();
   var timer=new Avalonia.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(16)};
