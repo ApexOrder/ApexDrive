@@ -97,14 +97,33 @@ public sealed class Dashboard : Window
   return new Border{Background=Tone("#13171C"),BorderBrush=Tone("#30353C"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(6),Padding=new Thickness(18),Margin=new Thickness(3),Child=s};
  }
  void Go(string target){pendingStartup=false;mode=target;message.Text="";Render();}
- void Add(string label,Action action)=>page.Children.Add(Make(label,action));
+ readonly List<Button> cards=new();
+ Button Hero(string label,Action action)
+ {
+  var button=Make(label,action);button.MinHeight=122;button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+  var art=new Avalonia.Controls.Shapes.Path{Data=Geometry.Parse(label switch {
+   "Navigation"=>"M 8,32 L 30,4 L 23,28 L 15,24 Z",
+   "Music & media"=>"M 12,28 L 12,8 L 30,4 L 30,24 L 24,30 L 18,26 L 24,21 L 24,12 L 18,14 L 18,29 L 12,34 L 6,30 Z",
+   "Phone & contacts"=>"M 8,4 L 16,4 L 19,13 L 14,17 L 22,25 L 27,20 L 35,24 L 35,32 L 28,36 L 15,30 L 6,18 Z",
+   _=>"M 5,8 L 35,8 L 35,29 L 5,29 Z M 15,34 L 25,34 L 25,37 L 15,37 Z"
+  }),Fill=Tone("#899EB6"),Width=42,Height=42,Stretch=Stretch.Uniform,HorizontalAlignment=HorizontalAlignment.Right,Opacity=0.75};
+  var panel=new StackPanel{Spacing=12};panel.Children.Add(art);panel.Children.Add(Label(label,18));
+  button.Content=panel;return button;
+ }
+ void Add(string label,Action action){if(label=="← Mode selection")page.Children.Add(Make(label,action));else cards.Add(Hero(label,action));}
  void Placeholder(string label)=>Add(label,()=>message.Text=label+" — planned, not implemented");
+ void FlushCards()
+ {
+  var grid=new Grid{ColumnDefinitions=new ColumnDefinitions("*,*,*")};
+  for(int i=0;i<cards.Count;i++){if(i%3==0)grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));Grid.SetRow(cards[i],i/3);Grid.SetColumn(cards[i],i%3);grid.Children.Add(cards[i]);}
+  page.Children.Add(grid);cards.Clear();
+ }
  void Render()
  {
   if(!Allowed&&(mode=="Gaming"||mode=="PC")){mode="Car";WindowState=WindowState.Normal;}
   status.Text=(!valid?"SIGNAL LOST — RESTRICTED":parked?"PARKED (SIMULATED)":"DRIVING (SIMULATED)")+(battery<=15?" | LOW BATTERY":"");
   status.Foreground=Tone(!valid||battery<=15?"#E6B46A":"#A0A8B4");
-  page.Children.Clear();
+  page.Children.Clear();cards.Clear();
   if(mode=="Home"){
    page.Children.Add(Label("Select your mode",28));
    page.Children.Add(Label("One system. Three experiences.",14,"#89929E"));
@@ -130,6 +149,7 @@ public sealed class Dashboard : Window
    Add("Linux desktop",()=>{if(Allowed)WindowState=WindowState.Minimized;});
    foreach(var item in new[]{"Web browser","File manager","App store","Installed apps","Terminal"})Placeholder(item);
   }
+  FlushCards();
   var settings=new StackPanel{Spacing=10};
   settings.Children.Add(new TextBlock{Text="Default startup mode"});
   var choices=new[]{"Home","Car","Gaming","PC"};
