@@ -22,45 +22,72 @@ public sealed class App : Application
 }
 public sealed class Dashboard : Window
 {
- readonly TextBlock status=new(){FontSize=22,TextWrapping=TextWrapping.Wrap};
- readonly TextBlock gauges=new(){FontSize=32};
+ readonly StackPanel page=new(){Spacing=12};
+ readonly TextBlock status=new(){FontSize=18,TextWrapping=TextWrapping.Wrap};
  readonly TextBlock message=new(){TextWrapping=TextWrapping.Wrap};
- readonly StackPanel games=new(){Spacing=8};
- readonly Button pc=new(){Content="PC MODE"};
- readonly Button gaming=new(){Content="GAMING MODE"};
- readonly Button steam=new(){Content="Steam Big Picture"};
- readonly Button heroic=new(){Content="Heroic"};
- readonly Button lutris=new(){Content="Lutris"};
- bool parked=false;
- bool valid=false;
+ readonly string config=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"ApexDrive","startup-mode");
+ string mode="Home", startup="Home";
+ bool parked=false,valid=false;
  int speed=0,rpm=0,battery=85;
+ bool pendingStartup=true;
+ bool Allowed=>valid&&parked;
  public Dashboard()
  {
-  Title="ApexDrive OS — developer preview"; Width=1100; Height=700;
+  Title="ApexDrive OS — developer preview";Width=1100;Height=700;
+  try{if(File.Exists(config)){var saved=File.ReadAllText(config).Trim();if(new[]{"Home","Car","Gaming","PC"}.Contains(saved))startup=saved;}}catch{}
   var root=new StackPanel{Margin=new Thickness(24),Spacing=16};
   root.Children.Add(new TextBlock{Text="APEXDRIVE OS",FontSize=38,FontWeight=FontWeight.Bold,Foreground=Brushes.DodgerBlue});
   root.Children.Add(new TextBlock{Text="SIMULATION ONLY — not for road use"});
-  root.Children.Add(status);root.Children.Add(gauges);
-  var modes=new WrapPanel();
-  modes.Children.Add(Make("CAR MODE",()=>{games.IsVisible=false;message.Text="Car dashboard";}));
-  modes.Children.Add(gaming);modes.Children.Add(pc);
-  gaming.Click+=(_,_)=>{if(parked&&valid)games.IsVisible=true;};
-  pc.Click+=(_,_)=>{if(parked&&valid)WindowState=WindowState.Minimized;};
-  root.Children.Add(modes);
-  games.Children.Add(steam);games.Children.Add(heroic);games.Children.Add(lutris);
-  steam.Click+=(_,_)=>Launch("steam","-bigpicture");
-  heroic.Click+=(_,_)=>Launch("flatpak","run","com.heroicgameslauncher.hgl");
-  lutris.Click+=(_,_)=>Launch("flatpak","run","net.lutris.Lutris");
-  root.Children.Add(games);
+  root.Children.Add(status);root.Children.Add(page);root.Children.Add(message);
+  var dev=new StackPanel{Spacing=4};
   var controls=new WrapPanel();
-  controls.Children.Add(Make("Simulate parked",()=>{valid=true;parked=true;speed=0;rpm=850;Refresh();}));
-  controls.Children.Add(Make("Simulate driving",()=>{valid=true;parked=false;speed=35;rpm=2100;Refresh();}));
-  controls.Children.Add(Make("Signal lost",()=>{valid=false;parked=false;Refresh();}));
-  controls.Children.Add(Make("Low battery",()=>{battery=10;Refresh();}));
-  root.Children.Add(controls);root.Children.Add(message);
-  Content=new ScrollViewer{Content=root};Refresh();
+  controls.Children.Add(Make("Simulate parked",()=>{valid=true;parked=true;speed=0;rpm=850;if(pendingStartup){pendingStartup=false;if(startup=="Gaming"||startup=="PC")mode=startup;}Render();}));
+  controls.Children.Add(Make("Simulate driving",()=>{valid=true;parked=false;speed=35;rpm=2100;pendingStartup=false;Render();}));
+  controls.Children.Add(Make("Signal lost",()=>{valid=false;parked=false;pendingStartup=false;Render();}));
+  controls.Children.Add(Make("Low battery",()=>{battery=10;Render();}));
+  dev.Children.Add(controls);
+  root.Children.Add(new Expander{Header="Developer simulator",Content=dev});
+  Content=new ScrollViewer{Content=root};
+  if(startup=="Car"||startup=="Gaming"||startup=="PC")mode="Car";
+  Render();
  }
- Button Make(string label,Action action){var b=new Button{Content=label,Margin=new Thickness(4),Padding=new Thickness(16)};b.Click+=(_,_)=>action();return b;}
- void Refresh(){bool allowed=valid&&parked;status.Text=!valid?"SIGNAL LOST — RESTRICTED":parked?"PARKED (SIMULATED)":"DRIVING (SIMULATED)";gauges.Text=valid?$"{speed} mph     {rpm} RPM     {battery}% battery":"Vehicle data unavailable";gaming.IsEnabled=pc.IsEnabled=allowed;if(!allowed){games.IsVisible=false;WindowState=WindowState.Normal;}message.Text=battery<=15?"Simulated low battery — no shutdown action":"";}
- void Launch(string executable,params string[] args){if(!valid||!parked)return;try{var p=new ProcessStartInfo(executable){UseShellExecute=false};foreach(var arg in args)p.ArgumentList.Add(arg);Process.Start(p);message.Text="Launcher requested";}catch(Exception e){message.Text=e.Message;}}
+ Button Make(string label,Action action){var b=new Button{Content=label,Margin=new Thickness(4),Padding=new Thickness(18),FontSize=18};b.Click+=(_,_)=>action();return b;}
+ void Go(string target){pendingStartup=false;mode=target;message.Text="";Render();}
+ void Add(string label,Action action)=>page.Children.Add(Make(label,action));
+ void Placeholder(string label)=>Add(label,()=>message.Text=label+" — planned, not implemented");
+ void Render()
+ {
+  if(!Allowed&&(mode=="Gaming"||mode=="PC")){mode="Car";WindowState=WindowState.Normal;}
+  status.Text=(!valid?"SIGNAL LOST — RESTRICTED":parked?"PARKED (SIMULATED)":"DRIVING (SIMULATED)")+(battery<=15?" | LOW BATTERY":"");
+  page.Children.Clear();
+  if(mode=="Home"){
+   Add("CAR MODE",()=>Go("Car"));
+   var g=Make("GAMING MODE",()=>Go("Gaming"));g.IsEnabled=Allowed;page.Children.Add(g);
+   var p=Make("PC MODE",()=>Go("PC"));p.IsEnabled=Allowed;page.Children.Add(p);
+   return;
+  }
+  Add("← Mode selection",()=>Go("Home"));
+  page.Children.Add(new TextBlock{Text=mode.ToUpperInvariant()+" MODE",FontSize=28});
+  if(mode=="Car"){
+   page.Children.Add(new TextBlock{Text=valid?$"{speed} mph     {rpm} RPM     {battery}% battery":"Vehicle data unavailable",FontSize=28});
+   foreach(var item in new[]{"Navigation","Music & media","Phone & contacts","Vehicle gauges","Diagnostics","Parking assistance"})Placeholder(item);
+  }else if(mode=="Gaming"){
+   Add("Steam Big Picture",()=>Launch("steam","-bigpicture"));
+   Add("Heroic — Epic / GOG / Amazon",()=>Launch("flatpak","run","com.heroicgameslauncher.hgl"));
+   Add("Lutris — other libraries",()=>Launch("flatpak","run","net.lutris.Lutris"));
+   Placeholder("My games");Placeholder("Controller settings");
+  }else if(mode=="PC"){
+   Add("Linux desktop",()=>{if(Allowed)WindowState=WindowState.Minimized;});
+   foreach(var item in new[]{"Web browser","File manager","App store","Installed apps","Terminal"})Placeholder(item);
+  }
+  var settings=new StackPanel{Spacing=6};
+  settings.Children.Add(new TextBlock{Text="Default startup mode"});
+  var choices=new[]{"Home","Car","Gaming","PC"};
+  var selector=new ComboBox{ItemsSource=choices,SelectedItem=startup};
+  selector.SelectionChanged+=(_,_)=>{if(selector.SelectedItem is string choice){try{Directory.CreateDirectory(System.IO.Path.GetDirectoryName(config)!);File.WriteAllText(config,choice);startup=choice;message.Text="Startup preference saved";}catch(Exception e){message.Text=e.Message;}}};
+  settings.Children.Add(selector);
+  settings.Children.Add(new TextBlock{Text="Gaming and PC require valid parked status. Bluetooth, Wi-Fi, audio and brightness controls are planned.",TextWrapping=TextWrapping.Wrap});
+  page.Children.Add(new Expander{Header="Settings",Content=settings});
+ }
+ void Launch(string executable,params string[] args){if(!Allowed)return;try{var p=new ProcessStartInfo(executable){UseShellExecute=false};foreach(var arg in args)p.ArgumentList.Add(arg);Process.Start(p);message.Text="Launcher requested";}catch(Exception e){message.Text=e.Message;}}
 }
